@@ -217,6 +217,10 @@ monthly), and `clams-admin grant you@example.com` makes an account an admin.
 
 If you change the extension, run `scripts/build-extension.sh` to rebuild the downloadable zip.
 
+## License
+
+[MIT](LICENSE).
+
 ---
 
 <p align="center">Made with 🐚 by <a href="https://redmesastudios.com">Red Mesa Studios</a>.</p>

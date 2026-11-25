@@ -49,13 +49,16 @@ async def login(request: Request):
     form = await request.form()
     email = str(form.get("email", "")).strip().lower()
     next_url = safe_next(str(form.get("next", "")))
-    if not limiter.hit(f"login:{client_ip(request)}:{email}", settings.login_attempts_per_15min, 900):
+    # Only failed tries count: a good password clears the slate.
+    key = f"login:{client_ip(request)}:{email}"
+    if not limiter.hit(key, settings.login_attempts_per_15min, 900):
         return render(request, "login.html", next=next_url, email=email,
                       error="Too many tries. Take a breather and try again in a few minutes.", status_code=429)
     user = users.authenticate(email, str(form.get("password", "")))
     if user is None:
         return render(request, "login.html", next=next_url, email=email,
                       error="That email and password don't match.", status_code=401)
+    limiter.forget(key)
     resp = RedirectResponse(next_url, status_code=303)
     return _welcome(resp, sign_in(request, resp, user), "Welcome back!")
 

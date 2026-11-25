@@ -50,8 +50,8 @@ class Settings:
     secure_cookies: bool = field(default_factory=lambda: _env("CLAMS_SECURE_COOKIES", "1") == "1")
 
     # Abuse protection for anonymous visitors (per IP, per hour).
-    anon_links_per_hour: int = field(default_factory=lambda: int(_env("CLAMS_ANON_LINKS_PER_HOUR", "30")))
-    login_attempts_per_15min: int = field(default_factory=lambda: int(_env("CLAMS_LOGIN_ATTEMPTS_PER_15MIN", "10")))
+    anon_links_per_hour: int = field(default_factory=lambda: int(_env("CLAMS_ANON_LINKS_PER_HOUR", "5")))
+    login_attempts_per_15min: int = field(default_factory=lambda: int(_env("CLAMS_LOGIN_ATTEMPTS_PER_15MIN", "3")))
 
     google_client_id: str = field(default_factory=lambda: _env("CLAMS_GOOGLE_CLIENT_ID"))
     google_client_secret: str = field(default_factory=lambda: _env("CLAMS_GOOGLE_CLIENT_SECRET"))

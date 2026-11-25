@@ -160,6 +160,21 @@ def test_login_logout_and_bad_password(client):
     assert client.get("/links").status_code == 200
 
 
+def test_login_limit_counts_failures_only(client):
+    signup(client)
+    client.post("/logout", data={"csrf": csrf_of(client)})
+
+    def login(pw):
+        return client.post("/login", data={"email": "a@example.com", "password": pw, "csrf": csrf_of(client)})
+
+    for _ in range(5):  # good logins never pile up
+        assert login("password123").status_code == 303
+        client.post("/logout", data={"csrf": csrf_of(client)})
+    for _ in range(3):
+        assert login("wrong-wrong").status_code == 401
+    assert login("password123").status_code == 429
+
+
 def test_open_redirect_blocked_on_login(client):
     signup(client)
     client.post("/logout", data={"csrf": csrf_of(client)})

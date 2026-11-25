@@ -37,6 +37,10 @@ class Limiter:
         for key in [k for k, q in self._hits.items() if not q or now - q[-1] > 3600]:
             del self._hits[key]
 
+    def forget(self, key: str) -> None:
+        with self._lock:
+            self._hits.pop(key, None)
+
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
