@@ -152,7 +152,7 @@ table.simple td, table.simple th { text-align: left; padding: 8px 6px; border-to
 .narrow { max-width: 440px; margin: 0 auto; }
 .center { text-align: center; }
 .big-emoji { font-size: 56px; line-height: 1; margin-top: 32px; }
-.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 28px; }
+.features { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; margin-top: 28px; }
 .features div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .features b { display: block; margin-bottom: 4px; }
 .features p { margin: 0; color: var(--muted); font-size: 14px; }
@@ -163,7 +163,8 @@ code.token { display: block; padding: 12px; border-radius: 8px; background: var(
 
 @media (max-width: 640px) {
   .shorten { flex-direction: column; }
-  .extra, .grid2, .features { grid-template-columns: 1fr; }
+  .extra, .grid2 { grid-template-columns: 1fr; }
+  .features { grid-auto-flow: row; grid-template-columns: 1fr 1fr; gap: 10px; }
   .kpis { grid-template-columns: 1fr 1fr 1fr; }
   .kpi b { font-size: 22px; }
   .brand small { display: none; }

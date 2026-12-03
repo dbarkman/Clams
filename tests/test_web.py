@@ -270,3 +270,20 @@ def test_clean_tracking_existing(client):
     row = links_mod.by_code(made.link["code"])
     assert row["url"] == "https://example.com/x?keep=1"
     assert row["url_hash"] == urls.url_hash(row["url"])
+
+
+def test_safe_browsing_badges_and_refusal(client, monkeypatch):
+    from clams import safebrowsing
+    from clams.settings import settings
+
+    assert "No bad Clams" not in client.get("/").text  # off without a key
+    monkeypatch.setattr(settings, "safe_browsing_key", "test-key")
+    monkeypatch.setattr(safebrowsing, "is_unsafe", lambda url: "evil" in url)
+    assert "No bad Clams" in client.get("/").text
+    assert "Google Safe Browsing" in client.get("/about").text
+
+    r = client.post("/api/v1/shorten", json={"url": "https://evil.example/"})
+    assert r.status_code == 400 and r.json()["error"] == links.UNSAFE
+
+    code = client.post("/api/v1/shorten", json={"url": "https://good.example/"}).json()["code"]
+    assert "Checked with Google Safe Browsing" in client.get(f"/{code}+").text

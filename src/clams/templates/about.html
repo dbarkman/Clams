@@ -10,6 +10,8 @@
   <li>No account needed. With a free account you can edit where a Clam goes, switch it off, pick custom names, and see click stats.</li>
   <li>Click stats: clicks over time, unique visitors, referrers, countries, devices and browsers. Link-preview bots aren't counted.</li>
   <li>A QR code for every Clam, a one-click browser extension, CSV export, and a simple API.</li>
+  {% if settings.safe_browsing_key %}<li>No bad Clams: every link is checked with Google Safe Browsing before it's shortened, and we refuse sites it lists as malware or phishing. Sites can go bad later, so if a Clam looks fishy, <a href="/report">report it</a>.</li>{% endif %}
+  <li>Tracking junk comes off: click IDs like <b>fbclid</b> and <b>gclid</b> are always removed, and <b>utm_</b> campaign tags are removed unless you ask to keep them.</li>
   <li>Add a <b>+</b> to the end of any Clam (like <b>{{ settings.short_host }}/aB3xY9+</b>) to see where it goes before you visit.</li>
 </ul>
 <h2>What we don't do</h2>

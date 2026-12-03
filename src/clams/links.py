@@ -14,6 +14,7 @@ from .db import blocked_domains, clicks, links, tx, utcnow
 from .security import keyed_hash, new_token, token_hash
 
 PAGE_SIZE = 100
+UNSAFE = "Google Safe Browsing lists this site as unsafe, so we can't shorten it."
 
 
 class LinkError(ValueError):
@@ -56,8 +57,10 @@ def create(
     except urls.BadURL as exc:
         raise LinkError(str(exc)) from exc
     url, removed = urls.strip_tracking(url, keep_campaign=keep_tracking)
-    if is_blocked(url) or safebrowsing.is_unsafe(url):
+    if is_blocked(url):
         raise LinkError("Sorry, we can't shorten links to that site.")
+    if safebrowsing.is_unsafe(url):
+        raise LinkError(UNSAFE)
     title = (title or "").strip()[:300] or None
     alias = (alias or "").strip() or None
     h = urls.url_hash(url)
@@ -184,8 +187,10 @@ def edit(
         except urls.BadURL as exc:
             raise LinkError(str(exc)) from exc
         new, removed = urls.strip_tracking(new, keep_campaign=keep_tracking)
-        if is_blocked(new) or safebrowsing.is_unsafe(new):
+        if is_blocked(new):
             raise LinkError("Sorry, we can't send Clams to that site.")
+        if safebrowsing.is_unsafe(new):
+            raise LinkError(UNSAFE)
         values.update(url=new, url_hash=urls.url_hash(new))
     if title is not None:
         values["title"] = title.strip()[:300] or None

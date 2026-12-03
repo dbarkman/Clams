@@ -41,6 +41,7 @@
   <div><b>📊 Click stats</b><p>See clicks over time, where they came from, and what devices people used.</p></div>
   <div><b>✏️ Editable</b><p>Change where a Clam points anytime, or switch it off. Your short link stays the same.</p></div>
   <div><b>🧩 One-click extension</b><p>Shorten the page you're on from Chrome or Safari. <a href="/extension">Get it</a></p></div>
+  {% if settings.safe_browsing_key %}<div><b>🛡️ No bad Clams</b><p>We check every link with Google Safe Browsing before it's shortened.</p></div>{% endif %}
 </div>
 {% endif %}
 {% endblock %}

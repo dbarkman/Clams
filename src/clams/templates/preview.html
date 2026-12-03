@@ -7,6 +7,7 @@
     <div><span class="muted small">Short link</span><div class="code"><b>{{ display_short(link.code) }}</b></div></div>
     {% if link.title %}<div><span class="muted small">Title</span><div>{{ link.title }}</div></div>{% endif %}
     <div><span class="muted small">Takes you to</span><div class="dest" style="color:var(--ink)">{{ link.url }}</div></div>
+    {% if settings.safe_browsing_key %}<p class="small muted" style="margin:8px 0 0">🛡️ Checked with Google Safe Browsing when this Clam was made.</p>{% endif %}
     <a class="btn block" href="{{ link.url }}" rel="noopener noreferrer nofollow">Continue to {{ link.url.split('/')[2] }}</a>
   </div>
   <p class="small muted center">Looks fishy? <a href="/report?code={{ link.code }}">Report it</a>.</p>
