@@ -41,11 +41,12 @@ async function trySessionUpgrade() {
   }
 }
 
-async function shorten(url, title, token) {
+async function shorten(url, title, token, keepTracking) {
   const headers = { "Content-Type": "application/json", "X-Clams-Extension": "1" };
   if (token) headers.Authorization = `Bearer ${token}`;
   const r = await fetch(`${CLAMS}/api/v1/shorten`, {
-    method: "POST", credentials: "omit", headers, body: JSON.stringify({ url, title }),
+    method: "POST", credentials: "omit", headers,
+    body: JSON.stringify({ url, title, keep_tracking: keepTracking }),
   });
   const body = await r.json().catch(() => ({}));
   return { status: r.status, body };
@@ -57,25 +58,31 @@ async function main() {
   if (!url || !/^https?:\/\//i.test(url)) return fail("Clams can only shorten regular web pages (http or https).");
   if (/^https:\/\/(www\.)?cla\.ms\//i.test(url)) return fail("This page is already on cla.ms! 🐚");
 
-  let { token, email, anon = {}, pending = [], signedOut } = await store(["token", "email", "anon", "pending", "signedOut"]);
+  let { token, email, anon = {}, pending = [], signedOut, keepTracking = false } =
+    await store(["token", "email", "anon", "pending", "signedOut", "keepTracking"]);
+  // Signed-out Clams are remembered per page and per tracking choice.
+  const anonKey = keepTracking ? `keep:${url}` : url;
   // After an explicit sign-out, don't quietly reconnect from the website's session.
   if (!token && !signedOut) token = await trySessionUpgrade();
   if (token) ({ email } = await store("email"));
 
   let link;
-  if (!token && anon[url]) {
-    link = anon[url];  // already made a Clam for this page while signed out
+  if (!token && anon[anonKey]) {
+    link = anon[anonKey];  // already made a Clam for this page while signed out
   } else {
-    let res = await shorten(url, tab.title || "", token);
+    let res = await shorten(url, tab.title || "", token, keepTracking);
     if (res.status === 401 && token) {
       await ext.storage.local.remove(["token", "email"]);
       token = null;
-      res = await shorten(url, tab.title || "", null);
+      res = await shorten(url, tab.title || "", null, keepTracking);
     }
     if (res.status >= 400) return fail(res.body.error || "Something went wrong. Please try again.");
     link = res.body;
     if (!token && link.claim_token) {
-      anon[url] = { short_url: link.short_url, url: link.url, claim_token: link.claim_token, saved: false };
+      anon[anonKey] = {
+        short_url: link.short_url, url: link.url, claim_token: link.claim_token,
+        removed_tracking: link.removed_tracking || [], saved: false,
+      };
       pending = [...pending, link.claim_token];
       await ext.storage.local.set({ anon, pending });
     }
@@ -84,6 +91,18 @@ async function main() {
   show("working", false);
   $("short").value = link.short_url.replace(/^https:\/\//, "");
   $("dest").textContent = `→ ${link.url}`;
+  const removed = link.removed_tracking || [];
+  if (removed.length) {
+    $("removed").textContent = `Removed ${removed.length} tracking tag${removed.length === 1 ? "" : "s"} (${removed.join(", ")}).`;
+    show("removed");
+  }
+  // Offer the choice only where it matters: tags were removed, or the user keeps them.
+  $("keep").checked = keepTracking;
+  show("keep-row", removed.some((n) => n.startsWith("utm_")) || keepTracking);
+  $("keep").onchange = async () => {
+    await ext.storage.local.set({ keepTracking: $("keep").checked });
+    location.reload();
+  };
   show("result");
   $("copy").onclick = async () => {
     await copy(link.short_url);

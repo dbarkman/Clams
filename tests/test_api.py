@@ -66,3 +66,12 @@ def test_connect_page_token(client):
     ok = client.post("/extension/connect/token", headers={"X-CSRF-Token": csrf_of(client), "X-Clams-Browser": "Safari"})
     assert ok.status_code == 200 and ok.json()["email"] == "a@example.com"
     assert any(t["label"] == "Safari extension" for t in users.list_tokens(users.by_email("a@example.com")["id"]))
+
+
+def test_api_strips_tracking_and_reports_it(client):
+    r = client.post("/api/v1/shorten", json={"url": "https://example.com/?utm_source=a&msclkid=b"})
+    assert r.status_code == 201
+    assert r.json()["url"] == "https://example.com/"
+    assert r.json()["removed_tracking"] == ["utm_source", "msclkid"]
+    r = client.post("/api/v1/shorten", json={"url": "https://example.com/?utm_source=a", "keep_tracking": True})
+    assert r.json()["url"] == "https://example.com/?utm_source=a" and r.json()["removed_tracking"] == []

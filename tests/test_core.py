@@ -43,3 +43,25 @@ def test_user_agents():
     assert useragent.parse("Slackbot-LinkExpanding 1.0").is_bot
     assert useragent.parse("facebookexternalhit/1.1").is_bot
     assert useragent.parse("").is_bot
+
+
+@pytest.mark.parametrize(
+    "url, expected, removed",
+    [
+        ("https://a.com/p?utm_source=x&utm_medium=y", "https://a.com/p", ["utm_source", "utm_medium"]),
+        ("https://a.com/p?id=7&fbclid=abc&b=2", "https://a.com/p?id=7&b=2", ["fbclid"]),
+        ("https://a.com/p?gclid=1&q=a%20b+c#frag", "https://a.com/p?q=a%20b+c#frag", ["gclid"]),
+        ("https://a.com/p?UTM_Source=x&Ref=Z", "https://a.com/p?Ref=Z", ["utm_source"]),
+        ("https://a.com/p?q=1&&_hsenc=z", "https://a.com/p?q=1", ["_hsenc"]),
+        ("https://a.com/p?q=1&utmost=2", "https://a.com/p?q=1&utmost=2", []),
+        ("https://a.com/p?b=2&a=1", "https://a.com/p?b=2&a=1", []),
+        ("https://a.com/p#utm_source=x", "https://a.com/p#utm_source=x", []),
+    ],
+)
+def test_strip_tracking(url, expected, removed):
+    assert urls.strip_tracking(url) == (expected, removed)
+
+
+def test_strip_tracking_keep_campaign():
+    url = "https://a.com/?utm_source=nl&fbclid=1&x=2"
+    assert urls.strip_tracking(url, keep_campaign=True) == ("https://a.com/?utm_source=nl&x=2", ["fbclid"])

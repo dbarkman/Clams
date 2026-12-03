@@ -8,6 +8,7 @@
     <input type="text" name="url" placeholder="Paste a long link…" autocomplete="off" autofocus required aria-label="Link to shorten">
     <button class="btn" type="submit">Shorten</button>
   </div>
+  <label class="check"><input type="checkbox" name="keep_tracking" value="1"> Keep tracking tags <span class="muted">(utm_ campaign tags; click IDs like fbclid are always removed)</span></label>
   {% if user %}
   <div class="extra">
     <div class="prefix"><span>{{ settings.short_host }}/</span><input type="text" name="alias" placeholder="custom-name (optional)" aria-label="Custom name"></div>

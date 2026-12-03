@@ -87,10 +87,16 @@ async def link_edit(request: Request, code: str):
         return redirect("/links", "We couldn't find that Clam.", "err")
     form = await request.form()
     try:
-        links.edit(link, url=str(form.get("url", link["url"])), title=str(form.get("title", "")))
+        _, removed = links.edit(
+            link,
+            url=str(form.get("url", link["url"])),
+            title=str(form.get("title", "")),
+            keep_tracking=bool(form.get("keep_tracking")),
+        )
     except links.LinkError as exc:
         return redirect(f"/links/{code}", str(exc), "err")
-    return redirect(f"/links/{code}", "Saved.")
+    note = links.removed_note(removed)
+    return redirect(f"/links/{code}", f"Saved. {note}" if note else "Saved.")
 
 
 @router.post("/links/{code}/toggle")

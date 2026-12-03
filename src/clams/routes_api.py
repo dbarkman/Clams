@@ -75,12 +75,14 @@ async def shorten(request: Request):
             alias=body.get("alias") if isinstance(body.get("alias"), str) else None,
             source=source,
             creator_ip=ip,
+            keep_tracking=body.get("keep_tracking") is True,
         )
     except links.LinkError as exc:
         return _err(str(exc))
     out = _public(created.link)
     out["saved"] = user is not None
     out["reused"] = created.reused
+    out["removed_tracking"] = created.removed
     if created.claim_token:
         out["claim_token"] = created.claim_token
     if user is None:

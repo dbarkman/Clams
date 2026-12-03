@@ -17,6 +17,9 @@ p { margin: 8px 0 0; }
 .ok { color: var(--sea); font-weight: 600; font-size: 13px; }
 .dest { color: var(--muted); font-size: 12px; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .saved { font-size: 13px; }
+.removed { color: var(--muted); font-size: 12px; }
+.check { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.check input { margin: 0; accent-color: var(--sea); }
 .nudge { margin-top: 12px; padding: 12px; border-radius: 10px; background: var(--coral-soft); }
 .nudge p { font-size: 13px; }
 .actions { display: flex; gap: 8px; margin-top: 10px; }

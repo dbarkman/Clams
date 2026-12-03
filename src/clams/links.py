@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -25,6 +25,7 @@ class Created:
     link: dict[str, Any]
     claim_token: str | None  # only for anonymous Clams
     reused: bool
+    removed: list[str] = field(default_factory=list)  # tracking tags taken off the URL
 
 
 def _row(r) -> dict[str, Any] | None:
@@ -48,11 +49,13 @@ def create(
     alias: str | None = None,
     source: str = "web",
     creator_ip: str | None = None,
+    keep_tracking: bool = False,
 ) -> Created:
     try:
         url = urls.normalize(raw_url)
     except urls.BadURL as exc:
         raise LinkError(str(exc)) from exc
+    url, removed = urls.strip_tracking(url, keep_campaign=keep_tracking)
     if is_blocked(url) or safebrowsing.is_unsafe(url):
         raise LinkError("Sorry, we can't shorten links to that site.")
     title = (title or "").strip()[:300] or None
@@ -85,7 +88,7 @@ def create(
             if title and not row["title"]:
                 set_title(row["id"], title)
                 row["title"] = title
-            return Created(row, None, True)
+            return Created(row, None, True, removed)
 
     claim_token = new_token("clc_") if user_id is None else None
     values = dict(
@@ -110,11 +113,18 @@ def create(
                 res = conn.execute(links.insert().values(code=code, **values))
                 link_id = res.inserted_primary_key[0]
                 row = _row(conn.execute(select(links).where(links.c.id == link_id)).first())
-            return Created(row, claim_token, False)
+            return Created(row, claim_token, False, removed)
         except IntegrityError:
             if alias:
                 raise LinkError("That custom name is taken. Try another.")
     raise LinkError("We couldn't find a free code. Please try again.")
+
+
+def removed_note(removed: list[str]) -> str | None:
+    if not removed:
+        return None
+    n = len(removed)
+    return f"Removed {n} tracking tag{'s' if n != 1 else ''} ({', '.join(removed)})."
 
 
 def set_title(link_id: int, title: str | None) -> None:
@@ -162,13 +172,18 @@ def all_for_user(user_id: int) -> list[dict[str, Any]]:
     return [_row(r) for r in rows]
 
 
-def edit(link: dict[str, Any], *, url: str | None = None, title: str | None = None) -> dict[str, Any]:
+def edit(
+    link: dict[str, Any], *, url: str | None = None, title: str | None = None, keep_tracking: bool = False
+) -> tuple[dict[str, Any], list[str]]:
+    """Change a Clam; returns the updated row and any tracking tags removed from a new URL."""
     values: dict[str, Any] = {"updated_at": utcnow()}
+    removed: list[str] = []
     if url is not None and url.strip() != link["url"]:
         try:
             new = urls.normalize(url)
         except urls.BadURL as exc:
             raise LinkError(str(exc)) from exc
+        new, removed = urls.strip_tracking(new, keep_campaign=keep_tracking)
         if is_blocked(new) or safebrowsing.is_unsafe(new):
             raise LinkError("Sorry, we can't send Clams to that site.")
         values.update(url=new, url_hash=urls.url_hash(new))
@@ -176,7 +191,31 @@ def edit(link: dict[str, Any], *, url: str | None = None, title: str | None = No
         values["title"] = title.strip()[:300] or None
     with tx() as conn:
         conn.execute(update(links).where(links.c.id == link["id"]).values(**values))
-        return _row(conn.execute(select(links).where(links.c.id == link["id"])).first())
+        return _row(conn.execute(select(links).where(links.c.id == link["id"])).first()), removed
+
+
+def clean_tracking(*, dry_run: bool = False) -> list[tuple[str, str, str]]:
+    """Strip tracking tags (click IDs and utm_*) from every stored Clam.
+
+    Returns (code, old_url, new_url) for each Clam that changed.
+    """
+    changed: list[tuple[str, str, str]] = []
+    with tx() as conn:
+        rows = conn.execute(
+            select(links.c.id, links.c.code, links.c.url).where(links.c.url.like("%?%"))
+        ).all()
+        for link_id, code, url in rows:
+            new, removed = urls.strip_tracking(url)
+            if not removed:
+                continue
+            changed.append((code, url, new))
+            if not dry_run:
+                conn.execute(
+                    update(links)
+                    .where(links.c.id == link_id)
+                    .values(url=new, url_hash=urls.url_hash(new), updated_at=utcnow())
+                )
+    return changed
 
 
 def set_disabled(link_id: int, disabled: bool, reason: str | None = None) -> None:

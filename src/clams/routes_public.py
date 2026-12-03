@@ -50,14 +50,17 @@ async def shorten(request: Request):
             title=str(form.get("title", "")) or None,
             source="web",
             creator_ip=ip,
+            keep_tracking=bool(form.get("keep_tracking")),
         )
     except links.LinkError as exc:
         return redirect("/", str(exc), "err")
     code = created.link["code"]
+    note = links.removed_note(created.removed)
     if user:
-        msg = "You already had a Clam for that link — here it is." if created.reused else None
+        reused = "You already had a Clam for that link — here it is." if created.reused else None
+        msg = " ".join(m for m in (reused, note) if m) or None
         return redirect(f"/links/{code}?new=1", msg)
-    resp = redirect(f"/new/{code}")
+    resp = redirect(f"/new/{code}", note)
     if created.claim_token:
         add_claim(request, resp, created.claim_token)
     return resp

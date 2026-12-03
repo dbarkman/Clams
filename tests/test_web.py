@@ -219,3 +219,54 @@ def test_api_token_one_time_display(client):
     assert "clm_" in first.text
     second = client.get("/account")
     assert "shown once):" not in second.text
+
+
+def test_shorten_strips_tracking_unless_kept(client):
+    from clams import links as links_mod
+
+    token = csrf_of(client)
+    long = "https://example.com/a?id=1&utm_source=news&fbclid=xyz"
+    r = client.post("/shorten", data={"csrf": token, "url": long})
+    code = r.headers["location"].rsplit("/", 1)[-1]
+    assert links_mod.by_code(code)["url"] == "https://example.com/a?id=1"
+    assert "Removed 2 tracking tags" in client.get(r.headers["location"]).text
+
+    r = client.post("/shorten", data={"csrf": token, "url": long, "keep_tracking": "1"})
+    code = r.headers["location"].rsplit("/", 1)[-1]
+    assert links_mod.by_code(code)["url"] == "https://example.com/a?id=1&utm_source=news"
+
+
+def test_edit_strips_tracking(client):
+    from clams import links as links_mod
+
+    signup(client)
+    token = csrf_of(client)
+    r = client.post("/shorten", data={"csrf": token, "url": "https://example.com/"})
+    code = r.headers["location"].split("/links/")[1].split("?")[0]
+    client.post(f"/links/{code}/edit", data={"csrf": token, "url": "https://example.com/b?utm_campaign=z", "title": ""})
+    assert links_mod.by_code(code)["url"] == "https://example.com/b"
+    client.post(
+        f"/links/{code}/edit",
+        data={"csrf": token, "url": "https://example.com/c?utm_campaign=z", "title": "", "keep_tracking": "1"},
+    )
+    assert links_mod.by_code(code)["url"] == "https://example.com/c?utm_campaign=z"
+
+
+def test_clean_tracking_existing(client):
+    from sqlalchemy import update
+
+    from clams import cli, urls
+    from clams import links as links_mod
+
+    made = links_mod.create("https://example.com/x?keep=1", user_id=None)
+    dirty = "https://example.com/x?keep=1&utm_source=old&gclid=9"
+    with db.tx() as conn:
+        conn.execute(
+            update(db.links).where(db.links.c.id == made.link["id"]).values(url=dirty, url_hash=urls.url_hash(dirty))
+        )
+    assert cli.main(["clean-tracking", "--dry-run"]) == 0
+    assert links_mod.by_code(made.link["code"])["url"] == dirty
+    assert cli.main(["clean-tracking"]) == 0
+    row = links_mod.by_code(made.link["code"])
+    assert row["url"] == "https://example.com/x?keep=1"
+    assert row["url_hash"] == urls.url_hash(row["url"])

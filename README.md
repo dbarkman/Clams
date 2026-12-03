@@ -50,6 +50,8 @@ well and stops there:
 - 6-character, case-sensitive codes: `cla.ms/aB3xY9` (62⁶ ≈ 56.8 billion of them)
 - Custom names for signed-in users: `cla.ms/spring-sale`
 - Shortening the same link twice gives you back the Clam you already have
+- Tracking junk comes off: click IDs (`fbclid`, `gclid`, `msclkid`…) are always removed, and `utm_` campaign tags
+  are removed unless you tick "Keep tracking tags"
 - QR code for every Clam (SVG and PNG download)
 - Add `+` to any Clam (`cla.ms/aB3xY9+`) to see where it goes before you click
 
@@ -143,7 +145,7 @@ curl -X POST https://cla.ms/api/v1/shorten \
 
 | Endpoint | What it does |
 |---|---|
-| `POST /api/v1/shorten` | Make a Clam. Works without a token too (anonymous, rate-limited, returns a `claim_token`). |
+| `POST /api/v1/shorten` | Make a Clam. Works without a token too (anonymous, rate-limited, returns a `claim_token`). Tracking tags are removed and listed in `removed_tracking`; send `"keep_tracking": true` to keep `utm_` tags. |
 | `GET /api/v1/links?page=1&q=` | List your Clams, newest first, 100 per page. |
 | `GET /api/v1/links/{code}` | One Clam with its all-time stats. |
 | `POST /api/v1/links/claim` | Move anonymous Clams into your account: `{"claim_tokens": ["clc_…"]}`. |
@@ -153,6 +155,8 @@ curl -X POST https://cla.ms/api/v1/shorten \
 
 Clams counts clicks without tracking people:
 
+- **Links come out clean.** Tracking parameters are stripped before a Clam is saved, so a shared link doesn't
+  carry someone's ad click or email ID.
 - **No IP addresses are stored.** Unique visitors are counted with a keyed, one-way hash.
 - Country comes from [DB-IP's free IP-to-Country Lite](https://db-ip.com) database, looked up on the server.
 - No analytics scripts, no ad cookies, no third parties. The only cookies are sign-in, form protection, and the

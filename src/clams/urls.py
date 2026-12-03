@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import ipaddress
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
 from .settings import settings
 
@@ -57,6 +57,45 @@ def normalize(raw: str) -> str:
         netloc = (userinfo + "@" if userinfo else "") + hostport.lower()
     path = parts.path or "/"
     return urlunsplit((scheme, netloc, path, parts.query, parts.fragment))
+
+
+# Per-click and per-person tracking IDs. They identify one click, one ad view or
+# one email recipient, so a shared link never needs them. Always removed.
+CLICK_IDS = frozenset(
+    {
+        "fbclid", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "msclkid", "yclid",
+        "igshid", "twclid", "ttclid", "li_fat_id", "epik", "sccid", "srsltid", "rb_clickid",
+        "mc_cid", "mc_eid", "_kx", "mkt_tok", "vero_id", "vero_conv", "wickedid",
+        "oly_anon_id", "oly_enc_id", "_openstat", "_ga", "_gl",
+        "_hsenc", "_hsmi", "__hssc", "__hstc", "__hsfp", "hsctatracking",
+    }
+)
+# Campaign tags (utm_*). Removed unless the person asks to keep them, since
+# marketers shorten tagged links on purpose.
+CAMPAIGN_PREFIX = "utm_"
+
+
+def strip_tracking(url: str, *, keep_campaign: bool = False) -> tuple[str, list[str]]:
+    """Remove tracking parameters from the query string.
+
+    Returns the cleaned URL and the names removed. Every other parameter keeps
+    its original spelling, encoding and order; an untouched URL comes back as-is.
+    """
+    parts = urlsplit(url)
+    if not parts.query:
+        return url, []
+    kept: list[str] = []
+    removed: list[str] = []
+    for piece in parts.query.split("&"):
+        name = unquote_plus(piece.split("=", 1)[0]).strip().lower()
+        if name in CLICK_IDS or (not keep_campaign and name.startswith(CAMPAIGN_PREFIX)):
+            removed.append(name)
+        else:
+            kept.append(piece)
+    if not removed:
+        return url, []
+    query = "&".join(p for p in kept if p)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, query, parts.fragment)), removed
 
 
 def host_of(url: str) -> str:

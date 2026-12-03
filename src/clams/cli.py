@@ -3,13 +3,15 @@
   clams-admin migrate              create any missing tables
   clams-admin grant EMAIL          make an account an admin
   clams-admin revoke EMAIL         remove admin
+  clams-admin clean-tracking [--dry-run]
+                                   strip tracking tags from every stored Clam
 """
 
 from __future__ import annotations
 
 import sys
 
-from . import db, users
+from . import db, links, users
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -26,6 +28,13 @@ def main(argv: list[str] | None = None) -> int:
         ok = users.set_admin(args[1], cmd == "grant")
         print("done" if ok else f"no account for {args[1]}")
         return 0 if ok else 1
+    if cmd == "clean-tracking" and args[1:] in ([], ["--dry-run"]):
+        dry = args[1:] == ["--dry-run"]
+        changed = links.clean_tracking(dry_run=dry)
+        for code, old, new in changed:
+            print(f"{code}\n  - {old}\n  + {new}")
+        print(f"{len(changed)} Clam(s) {'would change' if dry else 'cleaned'}")
+        return 0
     print(__doc__)
     return 1
 
