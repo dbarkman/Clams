@@ -81,6 +81,8 @@ well and stops there:
 - Email and password, Sign in with Google, Sign in with Apple
 - Report-a-link form and an admin page that can turn off Clams or block whole domains
 - Optional Google Safe Browsing check on every new link
+- Optional abuse alerts, by [ntfy](https://ntfy.sh) push or email: several new links to one site, a burst of clicks, or a
+  report. A daily review checks links with Safe Browsing again and has Claude look for addresses that imitate a brand
 - Rate limits for anonymous shortening and sign-in attempts
 
 </td>
@@ -189,6 +191,8 @@ src/clams/
   routes_auth.py      sign up / in / out, password reset, Google + Apple
   routes_account.py   My Clams, stats, account settings, extension connect
   routes_api.py       JSON API
+  abuse.py            alerts and the daily review of public links
+  notify.py           ntfy push, or email to the admins
   routes_admin.py     reports, turning Clams off, blocked domains
   links.py users.py   the core logic
   templates/ static/  pages, CSS, JS
@@ -218,6 +222,12 @@ For production, copy [`.env.example`](.env.example) to `.env`, point it at a Mar
 Google, Apple, email (via [Resend](https://resend.com)) and Safe Browsing each switch on when their settings are
 filled in; until then the site simply hides them. `scripts/update-geoip.sh` fetches the country database (run it
 monthly), and `clams-admin grant you@example.com` makes an account an admin.
+
+**Abuse checks.** They cover "public" links: ones made without an account, or by accounts that aren't admins and aren't in
+`CLAMS_TRUSTED_ACCOUNTS`. Alerts go to `CLAMS_NTFY_URL` and `CLAMS_NTFY_TOPIC`, or to the admins by email if those aren't
+set. Run `clams-admin review` once a day from cron; it exits with an error if Google or Claude couldn't be reached. Only a
+Safe Browsing listing turns a link off. Links Claude marks wait on the admin page for a person. Claude sees each address
+without its login details, query string or fragment, and needs `CLAMS_ANTHROPIC_API_KEY`.
 
 If you change the extension, run `scripts/build-extension.sh` to rebuild the downloadable zip.
 

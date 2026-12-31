@@ -16,6 +16,19 @@
 </div>
 {% elif code %}<p class="muted">No Clam with that code.</p>{% endif %}
 
+{% if suspicious %}
+<h2>Needs a look ({{ suspicious | length }})</h2>
+<div class="card"><table class="simple">
+  {% for s in suspicious %}
+    <tr>
+      <td><a href="/admin?code={{ s.code }}"><b>{{ s.code }}</b></a><br><span class="small muted">{{ s.click_count }} clicks</span></td>
+      <td>{{ s.reason or '' }}<div class="dest">→ {{ s.url }}</div></td>
+      <td><form method="post" action="/admin/reviews/{{ s.link_id }}/clear"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn small secondary" type="submit">It's fine</button></form></td>
+    </tr>
+  {% endfor %}
+</table></div>
+{% endif %}
+
 <h2>Open reports ({{ reports | length }})</h2>
 <div class="card">
   {% if reports %}

@@ -180,6 +180,30 @@ blocked_domains = Table(
     mysql_charset="utf8mb4",
 )
 
+# Alerts already sent, so one busy site doesn't send one per click.
+alerts = Table(
+    "alerts",
+    metadata,
+    Column("id", Id, primary_key=True, autoincrement=True),
+    Column("kind", String(16), nullable=False),  # 'links', 'clicks' or 'report'
+    Column("subject", String(255), nullable=False),  # a site, or a code
+    Column("created_at", DateTime, nullable=False, default=utcnow),
+    Index("ix_alerts_subject", "kind", "subject", "created_at"),
+    mysql_charset="utf8mb4",
+)
+
+# The daily review's verdict on each public Clam, for the address it had then.
+link_reviews = Table(
+    "link_reviews",
+    metadata,
+    Column("link_id", Id, ForeignKey("links.id", ondelete="CASCADE"), primary_key=True, autoincrement=False),
+    Column("url_hash", String(64), nullable=False),
+    Column("suspicious", Boolean, nullable=False, default=False),
+    Column("reason", String(255)),
+    Column("reviewed_at", DateTime, nullable=False, default=utcnow),
+    mysql_charset="utf8mb4",
+)
+
 _engine: Engine | None = None
 
 

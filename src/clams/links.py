@@ -257,7 +257,8 @@ def claim(user_id: int, claim_tokens: list[str]) -> int:
 
 def record_click(
     link_id: int, *, ip: str | None, user_agent: str | None, referrer: str | None, country: str | None
-) -> None:
+) -> bool:
+    """Record one click; True when a person made it rather than a bot."""
     from . import useragent
 
     agent = useragent.parse(user_agent)
@@ -286,6 +287,7 @@ def record_click(
                 .where(links.c.id == link_id)
                 .values(click_count=links.c.click_count + 1, last_clicked_at=now)
             )
+    return not agent.is_bot
 
 
 # --- stats -----------------------------------------------------------------

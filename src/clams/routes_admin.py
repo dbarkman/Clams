@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Request
 from sqlalchemy import delete, select, update
 
-from . import links, urls
+from . import abuse, links, urls
 from .db import blocked_domains, reports, tx, utcnow
 from .db import links as links_t
 from .web import check_csrf, redirect, render, require_user
@@ -31,7 +31,8 @@ def admin_home(request: Request, code: str = ""):
     found = links.by_code(code.strip().rstrip("+").rsplit("/", 1)[-1]) if code.strip() else None
     for r in open_reports:
         r["link"] = links.by_code(r["code"])
-    return render(request, "admin.html", reports=open_reports, blocked=blocked, found=found, code=code)
+    return render(request, "admin.html", reports=open_reports, blocked=blocked, found=found, code=code,
+                  suspicious=abuse.needs_a_look())
 
 
 @router.post("/links/{code}/toggle")
@@ -55,6 +56,14 @@ async def admin_resolve(request: Request, report_id: int):
         conn.execute(update(reports).where(reports.c.id == report_id).values(
             resolved_at=utcnow(), resolution=str(form.get("resolution", "dismissed"))[:32]))
     return redirect("/admin", "Report closed.")
+
+
+@router.post("/reviews/{link_id}/clear")
+async def admin_clear_review(request: Request, link_id: int):
+    await check_csrf(request)
+    _admin(request)
+    abuse.clear(link_id)
+    return redirect("/admin", "Marked as fine.")
 
 
 @router.post("/block")

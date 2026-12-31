@@ -5,13 +5,14 @@
   clams-admin revoke EMAIL         remove admin
   clams-admin clean-tracking [--dry-run]
                                    strip tracking tags from every stored Clam
+  clams-admin review [--dry-run]   check public Clams for scams (run daily)
 """
 
 from __future__ import annotations
 
 import sys
 
-from . import db, links, users
+from . import abuse, db, links, users
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -35,6 +36,16 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{code}\n  - {old}\n  + {new}")
         print(f"{len(changed)} Clam(s) {'would change' if dry else 'cleaned'}")
         return 0
+    if cmd == "review" and args[1:] in ([], ["--dry-run"]):
+        r = abuse.review(dry_run=args[1:] == ["--dry-run"])
+        print(f"Google rechecked {r.checked}, listed {len(r.turned_off)}. Claude read {r.read}, marked {len(r.suspicious)}.")
+        for link in r.turned_off:
+            print(f"  unsafe      {link.code}  {link.url}")
+        for link, why in r.suspicious:
+            print(f"  suspicious  {link.code}  {link.url}  ({why})")
+        for problem in r.problems:
+            print(f"  problem: {problem}", file=sys.stderr)
+        return 1 if r.problems else 0
     print(__doc__)
     return 1
 

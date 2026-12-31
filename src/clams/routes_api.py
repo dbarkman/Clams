@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, BackgroundTasks, Request
 from fastapi.responses import JSONResponse
 
-from . import links, users
+from . import abuse, links, users
 from .ratelimit import limiter
 from .settings import settings
 from .web import SESSION_COOKIE, client_ip, short_url
@@ -57,7 +57,7 @@ async def _json(request: Request) -> dict[str, Any]:
 
 
 @router.post("/shorten")
-async def shorten(request: Request):
+async def shorten(request: Request, background: BackgroundTasks):
     body = await _json(request)
     bearer = _bearer(request)
     user = _api_user(request)
@@ -79,6 +79,7 @@ async def shorten(request: Request):
         )
     except links.LinkError as exc:
         return _err(str(exc))
+    background.add_task(abuse.after_create, created.link)
     out = _public(created.link)
     out["saved"] = user is not None
     out["reused"] = created.reused

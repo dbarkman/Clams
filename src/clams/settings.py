@@ -65,6 +65,22 @@ class Settings:
     mail_from: str = field(default_factory=lambda: _env("CLAMS_MAIL_FROM", "Clams <hello@cla.ms>"))
 
     safe_browsing_key: str = field(default_factory=lambda: _env("CLAMS_SAFE_BROWSING_KEY"))
+
+    # Alerts about possible abuse: an ntfy push, or an email to the admins without one.
+    ntfy_url: str = field(default_factory=lambda: _env("CLAMS_NTFY_URL"))
+    ntfy_topic: str = field(default_factory=lambda: _env("CLAMS_NTFY_TOPIC"))
+    ntfy_token: str = field(default_factory=lambda: _env("CLAMS_NTFY_TOKEN"))
+    # Alert when one site gets this many new public Clams, or public clicks, in a day.
+    alert_links: int = field(default_factory=lambda: int(_env("CLAMS_ALERT_LINKS", "3")))
+    alert_clicks: int = field(default_factory=lambda: int(_env("CLAMS_ALERT_CLICKS", "25")))
+    # Accounts (emails, comma-separated) whose Clams skip the abuse checks. Admins always do.
+    trusted_accounts: list[str] = field(
+        default_factory=lambda: [e.strip().lower() for e in _env("CLAMS_TRUSTED_ACCOUNTS").split(",") if e.strip()]
+    )
+    # Claude reads new public Clams once a day (`clams-admin review`).
+    anthropic_api_key: str = field(default_factory=lambda: _env("CLAMS_ANTHROPIC_API_KEY"))
+    review_model: str = field(default_factory=lambda: _env("CLAMS_REVIEW_MODEL", "claude-haiku-5-5"))
+
     geoip_path: str = field(default_factory=lambda: _env("CLAMS_GEOIP_PATH", str(REPO / "data" / "geoip-country.mmdb")))
 
     @property
@@ -89,6 +105,10 @@ class Settings:
     @property
     def mail_enabled(self) -> bool:
         return bool(self.resend_api_key)
+
+    @property
+    def ntfy_enabled(self) -> bool:
+        return bool(self.ntfy_url and self.ntfy_topic)
 
     @property
     def short_host(self) -> str:

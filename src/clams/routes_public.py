@@ -8,7 +8,7 @@ import segno
 from fastapi import APIRouter, BackgroundTasks, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 
-from . import geo, links
+from . import abuse, geo, links
 from .db import reports, tx, utcnow
 from .ratelimit import limiter
 from .security import keyed_hash
@@ -35,7 +35,7 @@ def home(request: Request):
 
 
 @router.post("/shorten")
-async def shorten(request: Request):
+async def shorten(request: Request, background: BackgroundTasks):
     await check_csrf(request)
     form = await request.form()
     user = current_user(request)
@@ -54,6 +54,7 @@ async def shorten(request: Request):
         )
     except links.LinkError as exc:
         return redirect("/", str(exc), "err")
+    background.add_task(abuse.after_create, created.link)
     code = created.link["code"]
     note = links.removed_note(created.removed)
     if user:
@@ -119,7 +120,7 @@ def report_form(request: Request, code: str = ""):
 
 
 @router.post("/report")
-async def report_submit(request: Request):
+async def report_submit(request: Request, background: BackgroundTasks):
     await check_csrf(request)
     form = await request.form()
     raw = str(form.get("code", "")).strip()
@@ -129,19 +130,22 @@ async def report_submit(request: Request):
     ip = client_ip(request)
     if not limiter.hit(f"report:{ip}", 20, 3600):
         return redirect("/report", "Thanks — we've got a lot of reports from you already. Try again later.", "err")
-    if not code or links.by_code(code) is None:
+    link = links.by_code(code) if code else None
+    if link is None:
         return redirect("/report", "We couldn't find that Clam. Paste the full cla.ms link.", "err")
+    details = str(form.get("details", ""))[:5000] or None
     with tx() as conn:
         conn.execute(
             reports.insert().values(
                 code=code,
                 reason=reason,
-                details=str(form.get("details", ""))[:5000] or None,
+                details=details,
                 reporter_email=str(form.get("email", "")).strip()[:254] or None,
                 reporter_hash=keyed_hash("reporter", ip or ""),
                 created_at=utcnow(),
             )
         )
+    background.add_task(abuse.after_report, link, reason, details)
     return redirect("/", "Thanks for the report. We'll take a look.")
 
 
@@ -175,8 +179,9 @@ def qr_png(code: str, download: int = 0):
     return Response(buf.getvalue(), media_type="image/png", headers=headers)
 
 
-def _log_click(link_id: int, ip, ua, ref) -> None:
-    links.record_click(link_id, ip=ip, user_agent=ua, referrer=ref, country=geo.country(ip))
+def _log_click(link: dict, ip, ua, ref) -> None:
+    if links.record_click(link["id"], ip=ip, user_agent=ua, referrer=ref, country=geo.country(ip)):
+        abuse.after_click(link)
 
 
 @router.api_route("/{code}", methods=["GET", "HEAD"])
@@ -200,6 +205,6 @@ def follow(request: Request, code: str, background: BackgroundTasks):
         return render(request, "preview.html", link=link)
     if request.method == "GET":
         background.add_task(
-            _log_click, link["id"], client_ip(request), request.headers.get("user-agent"), request.headers.get("referer")
+            _log_click, link, client_ip(request), request.headers.get("user-agent"), request.headers.get("referer")
         )
     return RedirectResponse(link["url"], status_code=302, headers={"Cache-Control": "private, no-store"})
