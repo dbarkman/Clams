@@ -30,7 +30,8 @@ def is_unsafe(url: str) -> bool:
         },
     }
     try:
-        r = httpx.post(ENDPOINT, params={"key": settings.safe_browsing_key}, json=body, timeout=3)
+        # In a header, not the query string: httpx logs every URL, and its errors quote them.
+        r = httpx.post(ENDPOINT, headers={"X-Goog-Api-Key": settings.safe_browsing_key}, json=body, timeout=3)
         r.raise_for_status()
         return bool(r.json().get("matches"))
     except Exception:  # noqa: BLE001 - see module docstring
